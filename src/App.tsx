@@ -180,7 +180,7 @@ function App() {
             <p className="text-slate-500 text-sm">
               Creado con <span className="text-pink-400">♥</span> por <span className="font-bold text-slate-300">LIU-OFC</span>
             </p>
-            <p className="text-slate-600 text-xs mt-2">Powered by Sylphy API</p>
+            <p className="text-slate-600 text-xs mt-2">Powered by 劉ī.am/𝕷𝖎̈́𝖚̈́⋆𝕯̈́𝖔̈́𝖓̈́𝖎̈́፨ᵒᶠᶜ刘</p>
           </footer>
         </div>
       </div>
