@@ -166,7 +166,7 @@ function App() {
             <p className="text-slate-400 text-sm">
               Creado por <span className="font-black text-transparent bg-clip-text bg-gradient-to-r from-pink-400 to-blue-400">LIU-OFC</span>
             </p>
-            <p className="text-slate-600 text-xs mt-1">Powered by 劉ī.am/𝕷𝖎̈́𝖚̈́⋆𝕯̈́𝖔̈́𝖓̈́𝖎̈́፨ᵒᶠᶜ刘</p>
+            <p className="text-slate-600 text-xs mt-1">Powered by 𝕷𝖎̈́𝖚̈́⋆𝕯̈́𝖔̈́𝖓̈́𝖎̈́</p>
           </footer>
         </div>
       </div>
