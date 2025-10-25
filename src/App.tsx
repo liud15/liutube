@@ -77,7 +77,7 @@ function App() {
                 <h1 className="text-5xl md:text-6xl font-black text-transparent bg-clip-text bg-gradient-to-r from-red-400 via-pink-400 to-blue-400 tracking-tight animate-gradient">
                   Liu.Tube
                 </h1>
-                <p className="text-blue-300 text-sm font-bold mt-1 tracking-wider">劉 • DOWNLOAD • 下载</p>
+                <p className="text-blue-300 text-sm font-bold mt-1 tracking-wider">劉 • DOWNLOAD • 刘</p>
               </div>
             </div>
             <p className="text-slate-300 text-lg max-w-xl mx-auto font-medium">
@@ -166,7 +166,7 @@ function App() {
             <p className="text-slate-400 text-sm">
               Creado por <span className="font-black text-transparent bg-clip-text bg-gradient-to-r from-pink-400 to-blue-400">LIU-OFC</span>
             </p>
-            <p className="text-slate-600 text-xs mt-1">Powered by Sylphy API • 劉 • 下载</p>
+            <p className="text-slate-600 text-xs mt-1">Powered by 劉ī.am/𝕷𝖎̈́𝖚̈́⋆𝕯̈́𝖔̈́𝖓̈́𝖎̈́፨ᵒᶠᶜ刘</p>
           </footer>
         </div>
       </div>
