@@ -50,7 +50,8 @@ function App() {
       <div className="anime-symbol symbol-3">♪</div>
       <div className="anime-symbol symbol-4">✧</div>
       <div className="anime-symbol symbol-5">☆</div>
-      <div className="anime-symbol symbol-6">✨</div>
+      <div className="anime-symbol symbol-6">𖦹</div>
+      <div className="anime-symbol symbol-7">⋆</div>
 
       <div className="absolute bottom-0 right-0 w-80 h-96 pointer-events-none z-20 hidden lg:block">
         <img
