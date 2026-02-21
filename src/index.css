@@ -62,52 +62,68 @@
 
   .anime-symbol {
     position: absolute;
-    font-size: 2rem;
-    color: rgba(59, 130, 246, 0.3);
+    font-size: 2.5rem;
+    color: rgba(59, 130, 246, 0.25);
     pointer-events: none;
-    animation: drift 15s ease-in-out infinite;
-    text-shadow: 0 0 10px rgba(59, 130, 246, 0.5);
+    animation: drift 20s ease-in-out infinite;
+    text-shadow: 0 0 20px rgba(59, 130, 246, 0.4), 0 0 40px rgba(236, 72, 153, 0.3);
+    font-weight: bold;
   }
 
   .symbol-1 {
-    top: 10%;
-    left: 15%;
+    top: 8%;
+    left: 8%;
     animation-delay: 0s;
-    animation-duration: 12s;
+    animation-duration: 18s;
+    color: rgba(236, 72, 153, 0.25);
+    text-shadow: 0 0 20px rgba(236, 72, 153, 0.4);
   }
 
   .symbol-2 {
-    top: 20%;
-    right: 20%;
+    top: 15%;
+    right: 10%;
     animation-delay: 2s;
-    animation-duration: 14s;
+    animation-duration: 20s;
   }
 
   .symbol-3 {
-    top: 60%;
-    left: 10%;
+    top: 50%;
+    left: 5%;
     animation-delay: 4s;
-    animation-duration: 16s;
+    animation-duration: 22s;
+    font-size: 2rem;
   }
 
   .symbol-4 {
-    bottom: 30%;
-    right: 15%;
+    bottom: 35%;
+    right: 8%;
     animation-delay: 1s;
-    animation-duration: 13s;
+    animation-duration: 19s;
+    color: rgba(236, 72, 153, 0.25);
+    text-shadow: 0 0 20px rgba(236, 72, 153, 0.4);
   }
 
   .symbol-5 {
-    top: 40%;
-    left: 25%;
+    top: 35%;
+    left: 12%;
     animation-delay: 3s;
-    animation-duration: 15s;
+    animation-duration: 21s;
   }
 
   .symbol-6 {
-    bottom: 20%;
-    left: 30%;
+    bottom: 25%;
+    left: 20%;
     animation-delay: 5s;
-    animation-duration: 17s;
+    animation-duration: 23s;
+    font-size: 2.2rem;
+  }
+
+  .symbol-7 {
+    top: 25%;
+    right: 15%;
+    animation-delay: 1.5s;
+    animation-duration: 19s;
+    color: rgba(236, 72, 153, 0.25);
+    text-shadow: 0 0 20px rgba(236, 72, 153, 0.4);
   }
 }
