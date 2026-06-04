@@ -1,8 +1,8 @@
-import type { Mp3ApiResponse, Mp4ApiResponse, DownloadResult, DownloadFormat } from '../types';
+import type { DownloadResult, DownloadFormat } from '../types';
 
-const API_KEY = 'liu_ofc';
-const API_BASE_URL_MP3 = 'https://api.sylphy.xyz/download/ytmp3v2';
-const API_BASE_URL_MP4 = 'https://api.sylphy.xyz/download/ytmp4';
+const API_KEY = 'liu-ofc';
+const VIDEO_API_BASE_URL = 'https://api.evogb.org/dl/youtubeplay';
+const AUDIO_API_BASE_URL = 'https://api.evogb.org/dl/youtubeplay';
 const TIMEOUT_MS = 30000;
 
 function normalizeUrl(url: string): string {
@@ -22,6 +22,15 @@ function isValidUrl(url: string): boolean {
   }
 }
 
+function buildApiUrl(url: string, format: DownloadFormat): string {
+  const isVideo = format === 'mp4';
+  const apiUrl = isVideo ? VIDEO_API_BASE_URL : AUDIO_API_BASE_URL;
+  const quality = isVideo ? '1080' : 'auto';
+  const type = isVideo ? 'video' : 'audio';
+
+  return `${apiUrl}?query=${encodeURIComponent(url)}&type=${type}&quality=${quality}&key=${encodeURIComponent(API_KEY)}`;
+}
+
 export async function downloadYouTubeContent(
   url: string,
   format: DownloadFormat
@@ -32,21 +41,11 @@ export async function downloadYouTubeContent(
     throw new Error('URL inválida. Por favor, ingresa una URL válida de YouTube.');
   }
 
-  if (format === 'mp3') {
-    return downloadAudio(normalizedUrl);
-  } else {
-    return downloadVideo(normalizedUrl);
-  }
+  return format === 'mp3' ? downloadAudio(normalizedUrl) : downloadVideo(normalizedUrl);
 }
 
 async function downloadAudio(url: string): Promise<DownloadResult> {
-  const normalizedUrl = normalizeUrl(url);
-
-  if (!isValidUrl(normalizedUrl)) {
-    throw new Error('URL inválida. Por favor, ingresa una URL válida de YouTube.');
-  }
-
-  const apiUrl = `${API_BASE_URL_MP3}?url=${encodeURIComponent(url)}&apikey=${encodeURIComponent(API_KEY)}`;
+  const apiUrl = buildApiUrl(url, 'mp3');
 
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), TIMEOUT_MS);
@@ -55,7 +54,7 @@ async function downloadAudio(url: string): Promise<DownloadResult> {
     const response = await fetch(apiUrl, {
       signal: controller.signal,
       headers: {
-        'Accept': 'application/json',
+        Accept: 'application/json',
       },
     });
 
@@ -63,24 +62,21 @@ async function downloadAudio(url: string): Promise<DownloadResult> {
       throw new Error(`Error del servidor: ${response.status} ${response.statusText}`);
     }
 
-    const json: Mp3ApiResponse = await response.json();
+    const json = await response.json();
 
-    if (!json || typeof json !== 'object') {
-      throw new Error('Respuesta inválida del servidor');
+    if (!json || typeof json !== 'object' || !('status' in json) || !json.status || !('data' in json) || !json.data) {
+      throw new Error((json as { message?: string })?.message || 'La API devolvió un error');
     }
 
-    if (!json.status || !json.data) {
-      const errorMessage = json.message || 'La API devolvió un error';
-      throw new Error(errorMessage);
-    }
+    const data = json.data as { title?: string; download?: { url?: string } };
 
-    if (!json.data.dl_url) {
+    if (!data.download?.url) {
       throw new Error('No se pudo obtener el enlace de descarga');
     }
 
     return {
-      title: json.data.title || 'Audio descargado',
-      dl_url: json.data.dl_url,
+      title: data.title || 'Audio descargado',
+      dl_url: data.download.url,
       format: 'mp3',
     };
   } catch (err) {
@@ -100,7 +96,7 @@ async function downloadAudio(url: string): Promise<DownloadResult> {
 }
 
 async function downloadVideo(url: string): Promise<DownloadResult> {
-  const apiUrl = `${API_BASE_URL_MP4}?url=${encodeURIComponent(url)}&apikey=${encodeURIComponent(API_KEY)}`;
+  const apiUrl = buildApiUrl(url, 'mp4');
 
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), TIMEOUT_MS);
@@ -109,7 +105,7 @@ async function downloadVideo(url: string): Promise<DownloadResult> {
     const response = await fetch(apiUrl, {
       signal: controller.signal,
       headers: {
-        'Accept': 'application/json',
+        Accept: 'application/json',
       },
     });
 
@@ -117,24 +113,21 @@ async function downloadVideo(url: string): Promise<DownloadResult> {
       throw new Error(`Error del servidor: ${response.status} ${response.statusText}`);
     }
 
-    const json: Mp4ApiResponse = await response.json();
+    const json = await response.json();
 
-    if (!json || typeof json !== 'object') {
-      throw new Error('Respuesta inválida del servidor');
+    if (!json || typeof json !== 'object' || !('status' in json) || !json.status || !('data' in json) || !json.data) {
+      throw new Error((json as { message?: string })?.message || 'La API devolvió un error');
     }
 
-    if (!json.status || !json.res) {
-      const errorMessage = json.message || 'La API devolvió un error';
-      throw new Error(errorMessage);
-    }
+    const data = json.data as { title?: string; download?: { url?: string } };
 
-    if (!json.res.url) {
+    if (!data.download?.url) {
       throw new Error('No se pudo obtener el enlace de descarga');
     }
 
     return {
-      title: json.res.title || 'Video descargado',
-      dl_url: json.res.url,
+      title: data.title || 'Video descargado',
+      dl_url: data.download.url,
       format: 'mp4',
     };
   } catch (err) {
