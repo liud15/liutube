@@ -13,4 +13,4 @@ Add these provider credentials as Vercel environment variables when available:
 - `DVYER_API_KEY`
 - `MANCOS_API_KEY` (MP4 fallback)
 
-The existing EVOGB/OrbitX compatibility key is used when no key is configured. To keep using `liutube.liupro.net`, add it as a Vercel domain and update its DNS records to the values Vercel provides.
+The existing EVOGB/OrbitX compatibility key is used when no key is configured. Add `yt.liuofc.me` as a Vercel domain and update its DNS records to the values Vercel provides. The repository's `CNAME` file is set to this current domain.
