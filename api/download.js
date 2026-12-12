@@ -1,223 +1,135 @@
-const EVOGB_BASE = 'https://api.evogb.org';
-const DVYER_BASE = 'https://dv-yer-api.online';
-const ORBITX_BASE = 'https://api.orbitxspace.com';
-const MANCOS_BASE = 'https://mancos-api.skyultraweb.com';
-const PROVIDER_TIMEOUT_MS = 18_000;
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import {
+  downloadByCnvCx,
+  downloadByEtaCloud,
+  downloadByInnerTubeDirect,
+  downloadByYtDlV3,
+  extractYoutubeId,
+  validateMediaBuffer,
+} from '../lib/yt-scrapers.js';
 
-export const config = { maxDuration: 60 };
+export const config = { maxDuration: 300 };
 
-function send(res, status, data) {
+function sanitizeFileName(name) {
+  return String(name || 'youtube')
+    .normalize('NFKD')
+    .replace(/[^\w\s.-]/g, '')
+    .replace(/\s+/g, '_')
+    .replace(/_+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 90)
+    .toLowerCase() || 'youtube';
+}
+
+function sendJson(res, status, data) {
   res.statusCode = status;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.end(JSON.stringify(data));
 }
 
-function extractYoutubeId(input) {
+function getYoutubeId(input) {
   try {
     const url = new URL(input);
     const host = url.hostname.replace(/^www\./, '').toLowerCase();
-    let id = null;
-
-    if (host === 'youtu.be') {
-      id = url.pathname.split('/').filter(Boolean)[0] ?? null;
-    } else if (['youtube.com', 'm.youtube.com', 'music.youtube.com'].includes(host)) {
-      id = url.searchParams.get('v');
-      if (!id) id = url.pathname.match(/^\/(?:shorts|embed|live)\/([^/?]+)/)?.[1] ?? null;
+    if (!['youtube.com', 'm.youtube.com', 'music.youtube.com', 'youtu.be'].includes(host)) {
+      return null;
     }
-
-    return id && /^[\w-]{11}$/.test(id) ? id : null;
+    return extractYoutubeId(input);
   } catch {
     return null;
   }
 }
 
-function unwrap(json) {
-  if (!json || typeof json !== 'object') throw new Error('Respuesta inválida del proveedor');
-  if (json.ok === false || json.success === false || json.status === false) {
-    throw new Error(json.message || json.error || 'El proveedor rechazó la solicitud');
-  }
-  return json.data ?? json.result ?? json.results ?? json.response ?? json;
-}
-
-function getDirectUrl(data) {
-  const values = [
-    data?.dl,
-    data?.download?.url,
-    data?.download,
-    data?.link,
-    data?.url,
-    data?.media,
+async function downloadWithScrapers(url, format) {
+  const mode = format === 'mp3' ? 'audio' : 'video';
+  const attempts = [
+    { name: 'EtaCloud', run: () => downloadByEtaCloud(url, mode) },
+    { name: 'cnv.cx', run: () => downloadByCnvCx(url, mode, '720') },
+    { name: 'yt-dl-v3', run: () => downloadByYtDlV3(url, mode, '720') },
+    { name: 'InnerTube', run: () => downloadByInnerTubeDirect(url, mode, '720') },
   ];
 
-  for (const value of values) {
-    const candidate = typeof value === 'string' ? value : value?.url;
-    if (!candidate) continue;
-    try {
-      const url = new URL(candidate);
-      if (url.protocol === 'https:' && !extractYoutubeId(candidate)) return url.toString();
-    } catch {
-      // Ignore malformed download links and continue checking the response.
-    }
-  }
-  return null;
-}
-
-async function fetchJson(url, init, signal) {
-  const response = await fetch(url, { ...init, signal });
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  return response.json();
-}
-
-function makeEvogbProvider(url, format, quality) {
-  const key = process.env.EVOGB_KEY || process.env.EVOGB_API_KEY || 'liu-ofc';
-  return async (signal) => {
-    const endpoint = format === 'mp3' ? 'ytmp3' : 'ytmp4';
-    const apiUrl = new URL(`${EVOGB_BASE}/dl/${endpoint}`);
-    apiUrl.searchParams.set('url', url);
-    if (format === 'mp4') apiUrl.searchParams.set('quality', quality);
-    apiUrl.searchParams.set('key', key);
-    apiUrl.searchParams.set('apikey', key);
-
-    const json = await fetchJson(apiUrl, {
-      headers: {
-        Accept: 'application/json, */*',
-        Authorization: `Bearer ${key}`,
-        'x-api-key': key,
-      },
-    }, signal);
-    const data = unwrap(json);
-    const dlUrl = getDirectUrl(data);
-    if (!dlUrl) throw new Error('EVOGB no devolvió un enlace de descarga');
-    return { title: data.title || data.name, dl_url: dlUrl, source: 'evogb' };
-  };
-}
-
-function makeDvyerProvider(url, format, quality) {
-  const key = process.env.DVYER_API_KEY;
-  if (!key) return null;
-  return async (signal) => {
-    const endpoint = format === 'mp3' ? 'ytmp3' : 'ytmp4';
-    const apiUrl = new URL(`${DVYER_BASE}/${endpoint}`);
-    apiUrl.searchParams.set('url', url);
-    apiUrl.searchParams.set('apikey', key);
-    apiUrl.searchParams.set('key', key);
-    if (format === 'mp4') apiUrl.searchParams.set('quality', quality);
-
-    const json = await fetchJson(apiUrl, {
-      headers: { Accept: 'application/json, */*', Authorization: `Bearer ${key}`, 'x-api-key': key },
-    }, signal);
-    const data = unwrap(json);
-    const dlUrl = getDirectUrl(data);
-    if (!dlUrl) throw new Error('DVYER no devolvió un enlace de descarga');
-    return { title: data.title, dl_url: dlUrl, source: 'dvyer' };
-  };
-}
-
-function makeOrbitxProvider(url, format, quality) {
-  const key = process.env.ORBITX_API_KEY || process.env.EVOGB_KEY || 'liu-ofc';
-  return async (signal) => {
-    const json = await fetchJson(`${ORBITX_BASE}/youtube`, {
-      method: 'POST',
-      headers: {
-        apikey: key,
-        Authorization: `Bearer ${key}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        url,
-        type: format === 'mp3' ? 'audio' : 'video',
-        ...(format === 'mp4' ? { quality } : {}),
-      }),
-    }, signal);
-    const data = unwrap(json);
-    let dlUrl = getDirectUrl(data);
-    if (!dlUrl && Array.isArray(data?.options?.[format === 'mp3' ? 'audio' : 'video'])) {
-      const options = data.options[format === 'mp3' ? 'audio' : 'video'];
-      const wanted = options.find((item) =>
-        item?.url && String(item.quality || item.format || '').includes(quality.replace('p', ''))
-      );
-      dlUrl = getDirectUrl(wanted) || getDirectUrl(options.find((item) => item?.url));
-    }
-    if (!dlUrl) throw new Error('OrbitX no devolvió un enlace de descarga');
-    return { title: data.title, dl_url: dlUrl, source: 'orbitx' };
-  };
-}
-
-function makeMancosProvider(url, format, quality) {
-  const key = process.env.MANCOS_API_KEY;
-  if (format !== 'mp4' || !key) return null;
-  return async (signal) => {
-    const json = await fetchJson(`${MANCOS_BASE}/youtube-mp4`, {
-      method: 'POST',
-      headers: { apikey: key, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ url, quality }),
-    }, signal);
-    const data = unwrap(json);
-    const result = data.result || data;
-    const dlUrl = getDirectUrl(result);
-    if (!dlUrl) throw new Error('Mancos no devolvió un enlace de descarga');
-    return { title: result.title, dl_url: dlUrl, source: 'mancos-api' };
-  };
-}
-
-async function download(url, format, quality) {
-  const providers = [
-    { name: 'evogb', run: makeEvogbProvider(url, format, quality) },
-    { name: 'orbitx', run: makeOrbitxProvider(url, format, quality) },
-    { name: 'dvyer', run: makeDvyerProvider(url, format, quality) },
-    { name: 'mancos-api', run: makeMancosProvider(url, format, quality) },
-  ].filter((provider) => provider.run);
-
-  const controllers = [];
-  const attempts = providers.map(({ name, run }) => {
-    const controller = new AbortController();
-    controllers.push(controller);
-    const timer = setTimeout(() => controller.abort(), PROVIDER_TIMEOUT_MS);
-    return run(controller.signal)
-      .then((result) => ({ ...result, source: result.source || name }))
-      .catch((error) => {
-        console.warn(`[download] ${name} falló: ${error.message}`);
-        throw error;
-      })
-      .finally(() => clearTimeout(timer));
-  });
-
   try {
-    const result = await Promise.any(attempts);
-    controllers.forEach((controller) => controller.abort());
-    return { title: result.title || 'Descarga de YouTube', dl_url: result.dl_url, format };
-  } catch {
-    throw new Error('Los proveedores de descarga no están disponibles para este video.');
+    return await Promise.any(attempts.map(async ({ name, run }) => {
+      const media = await run();
+      if (!media?.buffer) throw new Error(`${name}: no devolvió un archivo`);
+      validateMediaBuffer(media.buffer, mode);
+      console.info(`[download] ${name} obtuvo ${media.buffer.length} bytes`);
+      return media;
+    }));
+  } catch (error) {
+    const reasons = error?.errors
+      ?.map((reason, index) => `${attempts[index].name}: ${reason?.message || reason}`)
+      .join(' | ');
+    const failure = new Error(reasons || 'Todos los scrapers fallaron.');
+    failure.scraperReasons = reasons;
+    throw failure;
   }
+}
+
+async function streamBuffer(res, buffer) {
+  async function* chunks() {
+    const chunkSize = 64 * 1024;
+    for (let offset = 0; offset < buffer.length; offset += chunkSize) {
+      yield buffer.subarray(offset, offset + chunkSize);
+    }
+  }
+
+  await pipeline(Readable.from(chunks()), res);
 }
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST');
-    return send(res, 405, { error: 'Método no permitido.' });
+    return sendJson(res, 405, { error: 'Método no permitido.' });
   }
 
   let body;
   try {
     body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
   } catch {
-    return send(res, 400, { error: 'El cuerpo de la solicitud debe ser JSON válido.' });
+    return sendJson(res, 400, { error: 'El cuerpo de la solicitud debe ser JSON válido.' });
   }
-  const inputUrl = typeof body?.url === 'string' ? body.url : '';
-  const format = body?.format;
-  const videoId = extractYoutubeId(inputUrl);
 
-  if (!videoId) return send(res, 400, { error: 'Ingresa un enlace válido de YouTube.' });
+  const videoId = typeof body?.url === 'string' ? getYoutubeId(body.url) : null;
+  const format = body?.format;
+  if (!videoId) return sendJson(res, 400, { error: 'Ingresa un enlace válido de YouTube.' });
   if (format !== 'mp3' && format !== 'mp4') {
-    return send(res, 400, { error: 'Formato no compatible. Elige MP3 o MP4.' });
+    return sendJson(res, 400, { error: 'Formato no compatible. Elige MP3 o MP4.' });
   }
+
+  let media;
+  try {
+    const url = `https://www.youtube.com/watch?v=${videoId}`;
+    media = await downloadWithScrapers(url, format);
+    if (!media?.buffer || !Buffer.isBuffer(media.buffer)) {
+      throw new Error('El scraper no devolvió un archivo multimedia.');
+    }
+  } catch (error) {
+    console.error('[download] Scrapers fallaron:', error?.scraperReasons || error?.message || error);
+    return sendJson(res, 502, {
+      error: 'Los scrapers no pudieron descargar este video. Prueba con otro enlace.',
+    });
+  }
+
+  const title = String(media.title || `youtube-${videoId}`).trim().slice(0, 160);
+  const extension = /^\.(mp3|mp4|m4a|webm)$/i.test(media.ext || '')
+    ? media.ext.toLowerCase()
+    : format === 'mp3' ? '.mp3' : '.mp4';
+  const filename = `${sanitizeFileName(title)}${extension}`;
+
+  res.statusCode = 200;
+  res.setHeader('Content-Type', media.mime || (format === 'mp3' ? 'audio/mpeg' : 'video/mp4'));
+  res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('X-Download-Title', encodeURIComponent(title));
+  res.setHeader('X-Download-Filename', filename);
 
   try {
-    const quality = '1080';
-    const result = await download(`https://www.youtube.com/watch?v=${videoId}`, format, quality);
-    return send(res, 200, result);
+    await streamBuffer(res, media.buffer);
   } catch (error) {
-    console.error('[download] No se pudo obtener el enlace:', error);
-    return send(res, 502, { error: error.message || 'No se pudo generar la descarga.' });
+    console.error('[download] Falló el envío del archivo:', error?.message || error);
+    if (!res.destroyed) res.destroy(error);
   }
 }
