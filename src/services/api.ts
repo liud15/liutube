@@ -1,6 +1,6 @@
 import type { DownloadResult, DownloadFormat } from '../types';
 
-const TIMEOUT_MS = 65_000;
+const TIMEOUT_MS = 280_000;
 
 function getYoutubeId(input: string): string | null {
   try {
@@ -41,15 +41,28 @@ export async function downloadYouTubeContent(
       signal: controller.signal,
     });
 
-    const json = await response.json().catch(() => null);
     if (!response.ok) {
+      const json = await response.json().catch(() => null);
       throw new Error(json?.error || 'No se pudo procesar la descarga.');
     }
-    if (!json?.title || !json?.dl_url || json?.format !== format) {
-      throw new Error('El servidor devolvió una respuesta de descarga inválida.');
+    const blob = await response.blob();
+    if (!blob.size) {
+      throw new Error('El servidor no devolvió un archivo para descargar.');
     }
 
-    return json as DownloadResult;
+    let title = `youtube-${videoId}`;
+    try {
+      title = decodeURIComponent(response.headers.get('X-Download-Title') || title);
+    } catch {
+      title = `youtube-${videoId}`;
+    }
+
+    return {
+      title,
+      filename: response.headers.get('X-Download-Filename') || undefined,
+      dl_url: URL.createObjectURL(blob),
+      format,
+    };
   } catch (err) {
     if (err instanceof Error) {
       if (err.name === 'AbortError') {

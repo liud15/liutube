@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Download, FileAudio, Video } from 'lucide-react';
 import type { DownloadResult } from '../types';
 
@@ -6,6 +7,11 @@ interface DownloadCardProps {
 }
 
 export function DownloadCard({ result }: DownloadCardProps) {
+  useEffect(() => {
+    if (!result.dl_url.startsWith('blob:')) return;
+    return () => URL.revokeObjectURL(result.dl_url);
+  }, [result.dl_url]);
+
   const sanitizeFilename = (title: string, format: string): string => {
     const cleanTitle = title.replace(/[^a-z0-9\-_. ]/gi, '_');
     const cleanFormat = format.replace(/[^a-z0-9]/gi, '');
@@ -53,9 +59,7 @@ export function DownloadCard({ result }: DownloadCardProps) {
 
             <a
               href={result.dl_url}
-              download={sanitizeFilename(result.title, result.format)}
-              target="_blank"
-              rel="noopener noreferrer"
+              download={result.filename || sanitizeFilename(result.title, result.format)}
               className={`inline-flex items-center justify-center space-x-2 w-full font-bold py-3.5 px-5 rounded-xl shadow-lg hover:shadow-xl transition-all duration-300 group ${
                 isVideo
                   ? 'bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-700 hover:to-blue-700'

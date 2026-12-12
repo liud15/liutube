@@ -4,6 +4,7 @@ export interface DownloadResult {
   title: string;
   dl_url: string;
   format: DownloadFormat;
+  filename?: string;
 }
 
 export interface Mp3ApiResponse {
